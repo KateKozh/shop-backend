@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Вход</title><link rel="icon" href="/img/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Comforter+Brush&family=Source+Serif+4:wght@200..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"></head>
+<body><main><h1 class="title">Вход</h1>
+<form class="panel form" id="f">
+<label for="email">Email</label><input id="email" type="email" required autocomplete="email">
+<label for="password">Пароль</label><input id="password" type="password" required autocomplete="current-password">
+<button class="btn" style="width:100%;margin-top:16px" type="submit">Войти</button>
+<div class="error" id="err"></div><p class="muted">Нет аккаунта? <a href="/register.html">Зарегистрируйтесь</a></p>
+</form></main>
+<script src="/app.js"></script>
+<script>
+const v = (id) => document.getElementById(id).value;
+document.getElementById('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  document.getElementById('err').textContent = '';
+  try { await api.post('/auth/login', { email: v('email'), password: v('password') }); location.href = '/catalog.html'; }
+  catch (err) { document.getElementById('err').textContent = err.message; }
+});
+(async () => { const u = await renderTopbar(''); if (u) location.href = '/catalog.html'; })();
+</script></body></html>

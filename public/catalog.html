@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Каталог</title><link rel="icon" href="/img/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Comforter+Brush&family=Source+Serif+4:wght@200..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"></head>
+<body><main>
+<h1 class="title">Каталог</h1>
+<form class="filters" id="filters">
+  <div><label for="q">Поиск</label><input id="q" placeholder="Название"></div>
+  <div><label for="category">Категория</label><select id="category"><option value="">Все</option></select></div>
+  <div><label for="min">Цена от, ₽</label><input id="min" type="number" min="0" style="width:110px"></div>
+  <div><label for="max">до, ₽</label><input id="max" type="number" min="0" style="width:110px"></div>
+  <div><label for="sort">Сортировка</label><select id="sort">
+    <option value="new">Сначала новые</option><option value="price_asc">Цена: по возрастанию</option>
+    <option value="price_desc">Цена: по убыванию</option><option value="name">По названию</option></select></div>
+  <button class="btn" type="submit">Применить</button><button class="btn ghost" type="button" id="reset">Сбросить</button>
+</form>
+<p class="muted" id="count"></p>
+<div class="grid" id="grid"></div></main>
+<script src="/app.js"></script>
+<script>
+let favs = new Set();
+const $ = (id) => document.getElementById(id);
+
+async function toggleFav(p, btn) {
+  if (!currentUser) { location.href = '/login.html'; return; }
+  try {
+    if (favs.has(p.id)) { await api.del('/favorites/' + p.id); favs.delete(p.id); }
+    else { await api.put('/favorites/' + p.id); favs.add(p.id); }
+    btn.firstChild.src = favs.has(p.id) ? '/img/heart-red.png' : '/img/heart-white.png';
+  } catch (e) { toast(e.message); }
+}
+async function addToCart(p) {
+  if (!currentUser) { location.href = '/login.html'; return; }
+  try { await api.post('/cart', { product_id: p.id, quantity: 1 }); toast('Добавлено в корзину'); await refreshBadge(); }
+  catch (e) { toast(e.message); }
+}
+async function refreshBadge() { document.querySelectorAll('.badge').forEach(b => b.remove()); await cartBadge(); }
+
+function card(p) {
+  const heart = el('button', { class: 'heart', title: 'В избранное', onclick: (e) => toggleFav(p, e.currentTarget) },
+    el('img', { src: favs.has(p.id) ? '/img/heart-red.png' : '/img/heart-white.png', alt: '' }));
+  return el('div', { class: 'card' }, el('img', { class: 'photo', src: p.image_url, alt: p.name }), heart,
+    el('div', { class: 'info' }, el('div', { class: 'name' }, p.name),
+      el('div', { class: 'meta' }, p.category + (p.material ? ' · ' + p.material : '')),
+      el('div', { class: 'meta' }, p.stock > 0 ? 'В наличии: ' + p.stock : 'Нет в наличии'),
+      el('div', { class: 'price' }, money(p.price)),
+      el('button', { class: 'btn', disabled: p.stock === 0, onclick: () => addToCart(p) }, 'В корзину')));
+}
+
+async function load() {
+  const qs = new URLSearchParams();
+  for (const k of ['q', 'category', 'min', 'max', 'sort']) { const v = $(k).value; if (v !== '') qs.set(k, v); }
+  try {
+    // фильтрация и сортировка выполняются на сервере
+    const items = await api.get('/products?' + qs);
+    $('count').textContent = 'Найдено товаров: ' + items.length;
+    $('grid').replaceChildren(...items.map(card));
+  } catch (e) { $('count').textContent = e.message; $('grid').replaceChildren(); }
+}
+
+(async () => {
+  await renderTopbar('catalog'); cartBadge();
+  const cats = await api.get('/categories');
+  $('category').append(...cats.map(c => el('option', { value: c.slug }, c.name)));
+  if (currentUser) { try { favs = new Set((await api.get('/favorites')).map(p => p.id)); } catch {} }
+  $('filters').addEventListener('submit', (e) => { e.preventDefault(); load(); });
+  $('reset').addEventListener('click', () => { $('filters').reset(); load(); });
+  load();
+})();
+</script></body></html>

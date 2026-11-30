@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Администрирование</title><link rel="icon" href="/img/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Comforter+Brush&family=Source+Serif+4:wght@200..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"></head>
+<body><main><h1 class="title">Админка</h1>
+<div class="tabs"><button class="btn" data-tab="products">Товары</button><button class="btn ghost" data-tab="orders">Заказы</button><button class="btn ghost" data-tab="report">Отчёт</button></div>
+
+<section id="products">
+  <form class="panel filters" id="pform">
+    <input type="hidden" id="pid">
+    <div><label for="pname">Название</label><input id="pname" required maxlength="200"></div>
+    <div><label for="pcat">Категория</label><select id="pcat"></select></div>
+    <div><label for="pprice">Цена, ₽</label><input id="pprice" type="number" min="0" step="0.01" required style="width:110px"></div>
+    <div><label for="pstock">Остаток</label><input id="pstock" type="number" min="0" required style="width:90px"></div>
+    <div><label for="pimg">Картинка (путь)</label><input id="pimg" placeholder="/img/ring-1.jpg"></div>
+    <div><label for="pmat">Материал</label><input id="pmat"></div>
+    <button class="btn" type="submit" id="psave">Добавить товар</button><button class="btn ghost" type="button" id="pcancel">Отмена</button>
+  </form>
+  <div class="error" id="perr"></div>
+  <div class="panel" style="overflow-x:auto"><table><thead><tr><th>ID</th><th>Название</th><th>Категория</th><th>Цена</th><th>Остаток</th><th></th></tr></thead><tbody id="ptable"></tbody></table></div>
+</section>
+
+<section id="orders" style="display:none">
+  <div class="filters"><div><label for="ofilter">Статус</label><select id="ofilter"><option value="">Все</option>
+    <option value="new">Новые</option><option value="paid">Оплаченные</option><option value="shipped">Отправленные</option><option value="done">Доставленные</option><option value="cancelled">Отменённые</option></select></div></div>
+  <div id="olist"></div>
+</section>
+
+<section id="report" style="display:none">
+  <form class="filters" id="rform"><div><label for="rfrom">С</label><input type="date" id="rfrom"></div><div><label for="rto">По</label><input type="date" id="rto"></div>
+  <button class="btn" type="submit">Показать</button></form>
+  <div class="panel"><table><thead><tr><th>Категория</th><th>Продано, шт.</th><th>Выручка</th></tr></thead><tbody id="rtable"></tbody><tfoot id="rtotal"></tfoot></table></div>
+</section>
+</main>
+<script src="/app.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const NEXT = { new: ['paid', 'cancelled'], paid: ['shipped', 'cancelled'], shipped: ['done'], done: [], cancelled: [] };
+const LABELS = { new: 'Новый', paid: 'Оплачен', shipped: 'Отправлен', done: 'Доставлен', cancelled: 'Отменён' };
+
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-tab]').forEach(x => x.className = 'btn ghost'); b.className = 'btn';
+  for (const s of ['products', 'orders', 'report']) $(s).style.display = s === b.dataset.tab ? 'block' : 'none';
+  if (b.dataset.tab === 'orders') loadOrders(); if (b.dataset.tab === 'report') loadReport();
+}));
+
+// ---- товары
+let products = [];
+async function loadProducts() {
+  // публичный каталог показывает только активные; для админки берём все через общий список
+  products = await api.get('/products');
+  $('ptable').replaceChildren(...products.map(p => el('tr', {}, el('td', {}, String(p.id)), el('td', {}, p.name), el('td', {}, p.category),
+    el('td', {}, money(p.price)), el('td', {}, String(p.stock)),
+    el('td', {}, el('button', { class: 'btn ghost', onclick: () => edit(p) }, 'Изменить'), ' ',
+      el('button', { class: 'btn danger', onclick: async () => { if (confirm('Скрыть товар из каталога?')) { await api.del('/admin/products/' + p.id); loadProducts(); } } }, 'Скрыть')))));
+}
+function edit(p) {
+  $('pid').value = p.id; $('pname').value = p.name; $('pcat').value = p.category_id; $('pprice').value = p.price;
+  $('pstock').value = p.stock; $('pimg').value = p.image_url || ''; $('pmat').value = p.material || '';
+  $('psave').textContent = 'Сохранить'; window.scrollTo(0, 0);
+}
+function resetForm() { $('pform').reset(); $('pid').value = ''; $('psave').textContent = 'Добавить товар'; }
+$('pcancel').addEventListener('click', resetForm);
+$('pform').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('perr').textContent = '';
+  const body = { name: $('pname').value, category_id: Number($('pcat').value), price_kop: Math.round(Number($('pprice').value) * 100),
+    stock: Number($('pstock').value), image_url: $('pimg').value || null, material: $('pmat').value || null, description: '' };
+  const old = products.find(p => String(p.id) === $('pid').value); if (old) body.description = old.description;
+  try {
+    if ($('pid').value) await api.put('/admin/products/' + $('pid').value, body); else await api.post('/admin/products', body);
+    resetForm(); loadProducts(); toast('Сохранено');
+  } catch (err) { $('perr').textContent = err.message; }
+});
+
+// ---- заказы
+async function loadOrders() {
+  const s = $('ofilter').value;
+  const list = await api.get('/admin/orders' + (s ? '?status=' + s : ''));
+  $('olist').replaceChildren(...(list.length ? list : [el('p', { class: 'muted' }, 'Заказов нет')]).map(o => o.id === undefined ? o :
+    el('div', { class: 'panel', style: 'margin-bottom:12px' },
+      el('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:center' }, el('b', {}, 'Заказ №' + o.id), el('span', { class: 'status ' + o.status }, LABELS[o.status]),
+        el('span', { class: 'muted' }, 'покупатель #' + o.user_id + ' · ' + o.created_at), el('b', { style: 'margin-left:auto' }, money(o.total))),
+      el('div', { class: 'muted' }, o.delivery_label + ' · ' + o.address),
+      el('div', {}, o.items.map(i => i.name + ' ×' + i.quantity).join(', ')),
+      NEXT[o.status].length ? el('div', { style: 'margin-top:8px;display:flex;gap:8px' }, NEXT[o.status].map(t =>
+        el('button', { class: t === 'cancelled' ? 'btn danger' : 'btn', onclick: async () => { try { await api.patch('/admin/orders/' + o.id + '/status', { status: t }); loadOrders(); } catch (err) { toast(err.message); } } }, '→ ' + LABELS[t]))) : null)));
+}
+$('ofilter').addEventListener('change', loadOrders);
+
+// ---- отчёт
+async function loadReport() {
+  const q = new URLSearchParams(); if ($('rfrom').value) q.set('from', $('rfrom').value); if ($('rto').value) q.set('to', $('rto').value);
+  try {
+    const rows = await api.get('/admin/reports/sales?' + q);
+    $('rtable').replaceChildren(...rows.map(r => el('tr', {}, el('td', {}, r.category), el('td', {}, String(r.items_sold)), el('td', {}, money(r.revenue)))));
+    $('rtotal').replaceChildren(el('tr', {}, el('th', {}, 'Итого'), el('th', {}, String(rows.reduce((a, r) => a + r.items_sold, 0))), el('th', {}, money(rows.reduce((a, r) => a + r.revenue, 0)))));
+  } catch (err) { toast(err.message); }
+}
+$('rform').addEventListener('submit', (e) => { e.preventDefault(); loadReport(); });
+
+(async () => {
+  const u = await renderTopbar('admin');
+  if (!u || u.role !== 'admin') { location.href = '/login.html'; return; }
+  const today = new Date().toISOString().slice(0, 10); $('rfrom').value = today.slice(0, 8) + '01'; $('rto').value = today;
+  const cats = await api.get('/categories'); $('pcat').append(...cats.map(c => el('option', { value: c.id }, c.name)));
+  loadProducts();
+})();
+</script></body></html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Мои заказы</title><link rel="icon" href="/img/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Comforter+Brush&family=Source+Serif+4:wght@200..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"></head>
+<body><main><h1 class="title">Мои заказы</h1><div id="list"></div></main>
+<script src="/app.js"></script>
+<script>
+const LABELS = { new: 'Новый', paid: 'Оплачен', shipped: 'Отправлен', done: 'Доставлен', cancelled: 'Отменён' };
+(async () => {
+  const u = await renderTopbar('orders'); if (!u) { location.href = '/login.html'; return; }
+  cartBadge();
+  const newId = new URLSearchParams(location.search).get('new');
+  const orders = await api.get('/orders');
+  const box = document.getElementById('list');
+  if (newId) box.append(el('div', { class: 'panel', style: 'margin-bottom:16px' }, 'Заказ №' + Number(newId) + ' оформлен. Спасибо за покупку!'));
+  if (!orders.length) { box.append(el('p', { class: 'muted' }, 'Заказов пока нет.')); return; }
+  box.append(...orders.map(o => el('div', { class: 'panel', style: 'margin-bottom:14px' },
+    el('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:center' }, el('b', {}, 'Заказ №' + o.id),
+      el('span', { class: 'status ' + o.status }, LABELS[o.status]), el('span', { class: 'muted' }, o.created_at), el('b', { style: 'margin-left:auto' }, money(o.total))),
+    el('div', { class: 'muted' }, o.delivery_label + ' · ' + o.address),
+    el('ul', {}, o.items.map(i => el('li', {}, i.name + ' — ' + i.quantity + ' × ' + money(i.price)))))));
+})();
+</script></body></html>

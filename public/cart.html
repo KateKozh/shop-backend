@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Корзина</title><link rel="icon" href="/img/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Comforter+Brush&family=Source+Serif+4:wght@200..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"></head>
+<body><main><h1 class="title">Корзина</h1>
+<div id="items"></div>
+<div class="panel" id="checkout" style="display:none">
+  <h2 style="margin-top:0">Оформление заказа</h2>
+  <div class="filters">
+    <div><label for="delivery">Доставка</label><select id="delivery">
+      <option value="post">Почта России</option><option value="avito">Авито Доставка</option><option value="cdek">СДЭК</option></select></div>
+    <div style="flex:1;min-width:240px"><label for="address">Адрес или пункт выдачи</label><input id="address" maxlength="500"></div>
+  </div>
+  <p style="font-size:24px">Итого: <span id="total"></span></p>
+  <button class="btn" id="order">Оформить заказ</button><div class="error" id="err"></div>
+</div></main>
+<script src="/app.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+async function change(id, q) { try { show(await api.patch('/cart/' + id, { quantity: q })); } catch (e) { toast(e.message); } }
+function show(cart) {
+  if (!cart.items.length) { $('items').replaceChildren(el('p', { class: 'muted' }, 'Корзина пуста')); $('checkout').style.display = 'none'; return; }
+  $('checkout').style.display = 'block';
+  $('total').textContent = money(cart.total);
+  $('items').replaceChildren(...cart.items.map(i => el('div', { class: 'row' }, el('img', { src: i.image_url, alt: i.name }),
+    el('div', { class: 'grow' }, el('div', {}, i.name), el('div', { class: 'muted' }, money(i.price) + ' × ' + i.quantity + ' = ' + money(i.line_total))),
+    el('div', { class: 'qty' }, el('button', { onclick: () => change(i.product_id, i.quantity - 1) }, '−'), el('b', {}, String(i.quantity)),
+      el('button', { onclick: () => change(i.product_id, i.quantity + 1) }, '+')),
+    el('button', { class: 'btn danger', onclick: async () => { await api.del('/cart/' + i.product_id); show(await api.get('/cart')); } }, 'Удалить'))));
+}
+$('order').addEventListener('click', async () => {
+  $('err').textContent = '';
+  try {
+    const o = await api.post('/orders', { delivery: $('delivery').value, address: $('address').value });
+    location.href = '/orders.html?new=' + o.id;
+  } catch (e) { $('err').textContent = e.message; }
+});
+(async () => { const u = await renderTopbar('cart'); if (!u) { location.href = '/login.html'; return; } show(await api.get('/cart')); })();
+</script></body></html>

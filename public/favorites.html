@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Избранное</title><link rel="icon" href="/img/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Comforter+Brush&family=Source+Serif+4:wght@200..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"></head>
+<body><main><h1 class="title">Избранное</h1><div id="list"></div></main>
+<script src="/app.js"></script>
+<script>
+async function render() {
+  const items = await api.get('/favorites');
+  const box = document.getElementById('list');
+  if (!items.length) { box.replaceChildren(el('p', { class: 'muted' }, 'Пока ничего нет. Нажмите на сердечко в каталоге.')); return; }
+  box.replaceChildren(...items.map(p => el('div', { class: 'row' }, el('img', { src: p.image_url, alt: p.name }),
+    el('div', { class: 'grow' }, el('div', {}, p.name), el('div', { class: 'muted' }, money(p.price))),
+    el('button', { class: 'btn', onclick: async () => { try { await api.post('/cart', { product_id: p.id, quantity: 1 }); toast('Добавлено в корзину'); } catch (e) { toast(e.message); } } }, 'В корзину'),
+    el('button', { class: 'btn ghost', onclick: async () => { await api.del('/favorites/' + p.id); render(); } }, 'Убрать'))));
+}
+(async () => { const u = await renderTopbar('fav'); if (!u) { location.href = '/login.html'; return; } cartBadge(); render(); })();
+</script></body></html>

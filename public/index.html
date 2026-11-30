@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ovidentification — украшения</title><link rel="icon" href="/img/logo.jpg">
+<link href="https://fonts.googleapis.com/css2?family=Comforter+Brush&family=Source+Serif+4:wght@200..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/app.css"></head>
+<body><main>
+<section class="hero"><h1 class="title">Ovidentification</h1>
+<p>Авторские украшения: часы, подвески, чокеры и кольца. Выберите изделие, добавьте в корзину и оформите заказ с доставкой Почтой, через Авито или СДЭК.</p>
+<a class="btn" href="/catalog.html">Перейти в каталог</a></section>
+<h2>Новинки</h2><div class="grid" id="fresh"></div></main>
+<script src="/app.js"></script>
+<script>
+(async () => {
+  await renderTopbar('home'); cartBadge();
+  const items = (await api.get('/products?sort=new')).slice(0, 4);
+  document.getElementById('fresh').append(...items.map(p => el('a', { class: 'card', href: '/catalog.html', style: 'text-decoration:none' },
+    el('img', { class: 'photo', src: p.image_url, alt: p.name }), el('div', { class: 'info' }, el('div', { class: 'name' }, p.name), el('div', { class: 'price' }, money(p.price))))));
+})();
+</script></body></html>
