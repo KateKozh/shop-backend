@@ -145,18 +145,16 @@ EXECUTE FUNCTION log_order_status();
 
 CREATE FUNCTION sales_by_category(date_from DATE, date_to DATE)
 RETURNS TABLE(category_name VARCHAR, items_sold BIGINT, revenue NUMERIC) AS $$
-    SELECT
-        c.name,
-        COALESCE(SUM(oi.quantity), 0)::BIGINT,
-        COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0)
+    SELECT c.name, COALESCE(SUM(oi.quantity), 0)::BIGINT,
+           COALESCE(SUM(oi.quantity * oi.price_at_purchase), 0)
     FROM categories c
     LEFT JOIN products p ON p.category_id = c.id
-    LEFT JOIN order_items oi ON oi.product_id = p.id
-    LEFT JOIN orders o ON o.id = oi.order_id
-        AND o.status <> 'cancelled'
-        AND o.created_at >= date_from
-        AND o.created_at < date_to + 1
-    WHERE oi.order_id IS NULL OR o.id IS NOT NULL
+    LEFT JOIN (order_items oi
+               JOIN orders o ON o.id = oi.order_id
+                            AND o.status <> 'cancelled'
+                            AND o.created_at >= date_from
+                            AND o.created_at <  date_to + 1)
+           ON oi.product_id = p.id
     GROUP BY c.id, c.name
     ORDER BY 3 DESC, c.name;
 $$ LANGUAGE sql STABLE;
