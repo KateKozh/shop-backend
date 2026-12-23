@@ -6,6 +6,9 @@ use App\Entities\Exception\AppError;
 use App\Entities\Exception\Forbidden;
 use App\Entities\Exception\Unauthorized;
 use App\Infrastructure\Session;
+use App\Entities\Exception\Conflict;
+use App\Entities\Exception\NotFound;
+use App\Entities\Exception\ValidationError;
 
 final class Router
 {
@@ -42,7 +45,7 @@ final class Router
                 ? JsonResponse::error(405, 'Метод не поддерживается')
                 : JsonResponse::error(404, 'Маршрут не найден');
         } catch (AppError $e) {
-            return JsonResponse::error($e->httpStatus(), $e->getMessage());
+            return JsonResponse::error($this->statusFor($e), $e->getMessage());
         } catch (\PDOException $e) {
             error_log('DB error: ' . $e->getMessage());
             // нарушение уникальности (гонка при регистрации) -> 409
@@ -56,7 +59,7 @@ final class Router
         }
     }
 
-    /** Защита от CSRF: изменяющие запросы должны нести служебный заголовок. */
+    /** Защита от CSRF: изменяющие запросы должны нести служебный заголовок */
     private function checkCsrf(Request $req): void
     {
         if (in_array($req->method, ['POST', 'PUT', 'PATCH', 'DELETE'], true)
@@ -80,5 +83,18 @@ final class Router
                 throw new Forbidden('Недостаточно прав');
             }
         }
+    }
+
+    /** Соответствие ошибка предметной области - код HTTP */
+    private function statusFor(AppError $e): int
+    {
+        return match (true) {
+            $e instanceof ValidationError => 400,
+            $e instanceof Unauthorized => 401,
+            $e instanceof Forbidden => 403,
+            $e instanceof NotFound => 404,
+            $e instanceof Conflict => 409,
+            default => 500,
+        };
     }
 }
