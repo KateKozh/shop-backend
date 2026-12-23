@@ -14,5 +14,6 @@ interface OrderStorage
     public function findByUser(int $userId): array;
     /** @return Order[] */
     public function findAll(?OrderStatus $status): array;
-    public function updateStatus(int $id, OrderStatus $status): void;
+    /** Меняет статус, только если сейчас он равен $from, иначе Conflict */
+    public function updateStatus(int $id, OrderStatus $from, OrderStatus $to): void;
 }
