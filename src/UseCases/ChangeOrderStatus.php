@@ -13,10 +13,10 @@ final class ChangeOrderStatus
 
     public function execute(int $orderId, string $status): Order
     {
-        $to = OrderStatus::tryFrom($status) ?? throw new ValidationError('Неизвестный статус');
         $order = $this->orders->findById($orderId) ?? throw new NotFound('Заказ не найден');
+        $from = $order->status;
         $order->changeStatus($to);
-        $this->orders->updateStatus($orderId, $to);
+        $this->orders->updateStatus($orderId, $from, $to);
         return $order;
     }
 }
