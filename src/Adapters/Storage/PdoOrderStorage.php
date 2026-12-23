@@ -79,13 +79,18 @@ final class PdoOrderStorage implements OrderStorage
         return $this->load($rows);
     }
 
-    public function updateStatus(int $id, OrderStatus $status): void
+  
+    public function updateStatus(int $id, OrderStatus $from, OrderStatus $to): void
     {
-        // история и возврат на склад при отмене — в триггере БД
-        $this->pdo->prepare('UPDATE orders SET status = :s WHERE id = :id')
-            ->execute(['s' => $status->value, 'id' => $id]);
+        //статус меняется, только если в момент записи он всё ещё $from
+        //если параллельный запрос успел изменить заказ - 409
+        //история и возврат на склад при отмене — в триггере БД
+        $st = $this->pdo->prepare('UPDATE orders SET status = :new WHERE id = :id AND status = :old');
+        $st->execute(['new' => $to->value, 'id' => $id, 'old' => $from->value]);
+        if ($st->rowCount() !== 1) {
+            throw new Conflict('Статус заказа уже изменён другим запросом, обновите страницу');
+        }
     }
-
     /** @param array[] $rows */
     private function load(array $rows): array
     {
